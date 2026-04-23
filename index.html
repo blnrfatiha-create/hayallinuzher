@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>نظام تحفيظ القرآن</title>
+
+<style>
+body{font-family:Arial;direction:rtl;background:#f5f5f5;padding:20px}
+h2{text-align:center}
+
+input,select{padding:6px;width:100%;margin:3px 0}
+
+button{padding:10px;margin:5px;border:0;border-radius:6px;cursor:pointer}
+
+.add{background:#2196F3;color:#fff}
+.del{background:#e53935;color:#fff}
+.calc{background:#4CAF50;color:#fff}
+.copy{background:#FF9800;color:#fff}
+.save{background:#9C27B0;color:#fff}
+.archive{background:#607D8B;color:#fff}
+
+table{width:100%;background:#fff;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #ccc;padding:5px;text-align:center}
+
+#report{white-space:pre-wrap;background:#fff;padding:10px;margin-top:10px}
+</style>
+</head>
+
+<body>
+
+<h2>نظام تحفيظ القرآن</h2>
+
+<!-- إعدادات -->
+<label>الأسبوع <input id="weekNumber" value="11"></label>
+<label>الحزب والسورة <input id="lessonText" value="الأنعام"></label>
+<label>تفاصيل <input id="extraText" value="مساق"></label>
+
+<label>اسم المشرفة <input id="supervisorName" value="فاتحة بولنوار"></label>
+<label>اسم الأستاذة <input id="teacherName" value="فاطمة الزهراء خلا"></label>
+
+<label>هل تم تصحيح الاستظهار؟
+<select id="checkedToday">
+<option>نعم</option><option>لا</option>
+</select></label>
+
+<label>هل تمت الحصة؟
+<select id="classDone">
+<option>نعم</option><option>لا</option>
+</select></label>
+
+<label>الدفعة
+<select id="batchSelect" onchange="loadData()">
+<option>1</option><option>2</option><option>3</option><option>4</option>
+</select></label>
+
+<label>المجموعة
+<select id="groupSelect" onchange="loadData()">
+<option>أ</option><option>ب</option>
+</select></label>
+
+<!-- أزرار -->
+<button class="add" onclick="addRow()">➕ إضافة طالبة</button>
+<button class="del" onclick="deleteRow()">🗑️ حذف طالبة</button>
+<button class="calc" onclick="calculate()">📊 حساب التقرير</button>
+<button class="copy" onclick="copyReport()">📋 نسخ</button>
+<button class="save" onclick="saveReport()">💾 حفظ التقرير</button>
+<button class="archive" onclick="showReports()">📂 أرشيف التقارير</button>
+
+<table>
+<thead>
+<tr>
+<th>الطالبة</th>
+<th colspan="4">الحفظ</th>
+<th colspan="6">المراجعة</th>
+<th>الحصة</th>
+<th>التأخير</th>
+</tr>
+</thead>
+
+<tbody id="tbody"></tbody>
+</table>
+
+<div id="report"></div>
+
+<script>
+
+/* ================= KEY ================= */
+function key(){
+return batchSelect.value+"_"+groupSelect.value;
+}
+
+/* ================= LOAD ================= */
+function loadData(){
+
+let data = JSON.parse(localStorage.getItem(key()) || "[]");
+let tbody = document.getElementById("tbody");
+tbody.innerHTML = "";
+
+if(data.length === 0){
+for(let i=0;i<6;i++) addRow();
+return;
+}
+
+data.forEach(d=>{
+
+let row=document.createElement("tr");
+
+row.innerHTML=`
+<td contenteditable="true">${d.name}</td>
+
+${[1,2,3,4].map((_,i)=>`
+<td><input type="checkbox" class="hifz" ${d.hifz?.[i]?"checked":""}></td>
+`).join("")}
+
+${d.muraaja.map(v=>`
+<td>
+<select class="muraaja">
+<option value="none" ${v==="none"?"selected":""}>لا</option>
+<option value="fardiya" ${v==="fardiya"?"selected":""}>فردية</option>
+<option value="rafiqa" ${v==="rafiqa"?"selected":""}>رفيقة</option>
+</select>
+</td>
+`).join("")}
+
+<td>
+<select class="hissa">
+<option value="present" ${d.hissa==="present"?"selected":""}>حضور</option>
+<option value="absent_excused" ${d.hissa==="absent_excused"?"selected":""}>غياب بعذر</option>
+<option value="absent_unexcused" ${d.hissa==="absent_unexcused"?"selected":""}>غياب بدون عذر</option>
+</select>
+</td>
+
+<td><input type="number" class="t" value="${d.t||0}"></td>
+`;
+
+tbody.appendChild(row);
+
+});
+
+}
+
+/* ================= ADD ROW ================= */
+function addRow(){
+
+let tbody=document.getElementById("tbody");
+
+let row=document.createElement("tr");
+
+row.innerHTML=`
+<td contenteditable="true">طالبة</td>
+
+${[1,2,3,4].map(()=>`<td><input type="checkbox" class="hifz"></td>`).join("")}
+
+${[1,2,3,4,5,6].map(()=>`
+<td>
+<select class="muraaja">
+<option value="none">لا</option>
+<option value="fardiya">فردية</option>
+<option value="rafiqa">رفيقة</option>
+</select>
+</td>
+`).join("")}
+
+<td>
+<select class="hissa">
+<option value="present">حضور</option>
+<option value="absent_excused">غياب بعذر</option>
+<option value="absent_unexcused">غياب بدون عذر</option>
+</select>
+</td>
+
+<td><input type="number" class="t" value="0"></td>
+`;
+
+tbody.appendChild(row);
+
+saveData();
+
+}
+
+/* ================= DELETE ================= */
+function deleteRow(){
+
+let name=prompt("اسم الطالبة:");
+if(!name)return;
+
+document.querySelectorAll("#tbody tr").forEach(r=>{
+if(r.cells[0].textContent.trim()===name){
+r.remove();
+}
+});
+
+saveData();
+
+}
+
+/* ================= AUTO SAVE ================= */
+function saveData(){
+
+let rows=document.querySelectorAll("#tbody tr");
+let data=[];
+
+rows.forEach(r=>{
+
+data.push({
+name:r.cells[0].textContent,
+hifz:Array.from(r.querySelectorAll(".hifz")).map(x=>x.checked),
+muraaja:Array.from(r.querySelectorAll(".muraaja")).map(x=>x.value),
+hissa:r.querySelector(".hissa").value,
+t:r.querySelector(".t").value
+});
+
+});
+
+localStorage.setItem(key(),JSON.stringify(data));
+
+}
+
+document.addEventListener("change",saveData);
+
+/* ================= CALCULATE ================= */
+function calculate(){
+
+let rows=document.querySelectorAll("#tbody tr");
+let students=[];
+
+rows.forEach(r=>{
+
+let name=r.cells[0].textContent;
+
+let hifz=r.querySelectorAll(".hifz:checked").length*0.5;
+
+let mSel=r.querySelectorAll(".muraaja");
+
+let days=0,fardiya=0;
+
+mSel.forEach(s=>{
+if(s.value!="none"){
+days++;
+if(s.value=="fardiya")fardiya++;
+}
+});
+
+let m=days*1;
+
+let reviewDeduct=0;
+if(fardiya==4)reviewDeduct=0.5;
+else if(fardiya>=5)reviewDeduct=1;
+
+let t=parseFloat(r.querySelector(".t").value)||0;
+let delay=t*0.25;
+
+let hissa=r.querySelector(".hissa").value;
+
+let hissaPoints=0,hissaText="";
+
+if(classDone.value=="نعم"){
+if(hissa=="present"){hissaPoints=2;hissaText="حضور";}
+else if(hissa=="absent_excused"){hissaText="غياب بعذر ⛔";}
+else{hissaText="غياب بدون عذر ⛔";}
+}else{
+hissaText="لم تتم الحصة";
+}
+
+let total=hifz+m+hissaPoints-reviewDeduct-delay;
+
+students.push({name,hifz,m,hissaText,t,total});
+
+});
+
+students.sort((a,b)=>b.total-a.total);
+
+/* ================= REPORT ================= */
+
+let rep=`▪️▪️{ ❃ ﷽❃}▪️▪️
+------------------------------------
+الدفعة${batchSelect.value}
+التقرير الأسبوعي :*الأسبوع ${weekNumber.value} ( الربع الرابع من الحزب الخامس عشر - سورة - ${lessonText.value} )*
+*اسم المُشرفة* : ${supervisorName.value}
+"${extraText.value}"
+
+⭕ *تنقيط الطّالبات* ⭕ :
+`;
+
+students.forEach(s=>{
+rep+=`
+🌷 *اسم الطالبة* *\`${s.name}\`*
+⬅ ${s.total} نقاط
+الحفظ : ${s.hifz}
+المراجعة : ${s.m}
+الحصة : ${s.hissaText}
+التأخير : ${s.t ? "-"+(s.t*0.25) : "-"}
+الاستدراك:
+`;
+});
+
+rep+=`
+🎓الأستاذة🎓: ${teacherName.value}
+*هل تم تصحيح الاستظهار اليومي؟* : ${checkedToday.value}
+*هل تمت الحصة؟* : ${classDone.value}
+
+\`#هيا-لنزهر-أمل-فعمل-فاجتهاد-كالورد-كن-و-اسعين-للجهاد\`💜🌸
+`;
+
+report.textContent=rep;
+
+}
+
+/* ================= COPY ================= */
+function copyReport(){
+navigator.clipboard.writeText(report.textContent);
+}
+
+/* ================= SAVE REPORT ================= */
+function saveReport(){
+
+let r=JSON.parse(localStorage.getItem("reports")||"[]");
+
+r.push({
+text:report.textContent,
+date:new Date().toLocaleString()
+});
+
+localStorage.setItem("reports",JSON.stringify(r));
+
+alert("تم حفظ التقرير ✔");
+
+}
+
+/* ================= ARCHIVE ================= */
+function showReports(){
+
+let r=JSON.parse(localStorage.getItem("reports")||"[]");
+
+if(r.length===0){
+alert("لا يوجد تقارير");
+return;
+}
+
+let w=window.open();
+w.document.write(`<pre style="direction:rtl;font-size:14px">${r.map(x=>"📅 "+x.date+"\n"+x.text+"\n-----------------\n").join("")}</pre>`);
+
+}
+
+/* ================= INIT ================= */
+loadData();
+
+</script>
+
+</body>
+</html>
